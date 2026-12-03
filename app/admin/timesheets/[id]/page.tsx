@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { TimeEntryWorkspace } from "@/components/timesheet/TimeEntryWorkspace";
 import { WeeklyActivityNotes } from "@/components/timesheet/WeeklyActivityNotes";
-import { PdfDownloadButton } from "@/components/timesheet/PdfDownloadButton";
-import { DriveExportButton } from "@/components/timesheet/DriveExportButton";
+import { TimesheetExportActions } from "@/components/timesheet/TimesheetExportActions";
 import { listActiveProjects, listSpecialActivityProjects } from "@/lib/db/queries/projects";
 import { getTimesheetById, getTimeEntriesForTimesheet } from "@/lib/db/queries/timesheets";
 import { getUserById } from "@/lib/db/queries/users";
@@ -68,25 +67,10 @@ export default async function AdminTimesheetDetailPage({
         />
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-4">
-        <PdfDownloadButton
-          timesheetId={timesheet.id}
-          spansTwoMonths={weekSpansTwoMonths(visibleWeekDates(weekDates, entryRecords))}
-        />
-        <a
-          href={`/api/timesheets/${timesheet.id}/pdf/summary`}
-          className="h-12 rounded-md border-2 border-brand-red px-6 py-3 text-lg font-semibold text-brand-red hover:bg-brand-red hover:text-brand-white"
-        >
-          Download Summary PDF
-        </a>
-        <a
-          href={`/api/timesheets/${timesheet.id}/excel`}
-          className="h-12 rounded-md border-2 border-brand-red px-6 py-3 text-lg font-semibold text-brand-red hover:bg-brand-red hover:text-brand-white"
-        >
-          Download Excel
-        </a>
-        <DriveExportButton timesheetId={timesheet.id} />
-      </div>
+      <TimesheetExportActions
+        timesheetId={timesheet.id}
+        spansTwoMonths={weekSpansTwoMonths(visibleWeekDates(weekDates, entryRecords))}
+      />
     </AppShell>
   );
 }

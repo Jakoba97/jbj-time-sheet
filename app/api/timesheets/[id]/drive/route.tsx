@@ -6,8 +6,9 @@ import { buildTimesheetData } from "@/lib/pdf/buildTimesheetData";
 import { WeeklyTimesheetDocument } from "@/lib/pdf/WeeklyTimesheetDocument";
 import { buildExportFilename } from "@/lib/pdf/filename";
 import { findFolderIdByName, uploadFileToFolder } from "@/lib/google/drive";
+import { splitTimesheetDataByMonth, weekSpansTwoMonths } from "@/lib/pdf/splitByMonth";
 
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -51,11 +52,20 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       );
     }
 
-    const filename = buildExportFilename(data.employeeName, "Weekly_Timesheet", data.weekStartDate, "pdf");
-    const buffer = await renderToBuffer(<WeeklyTimesheetDocument data={data} />);
-    await uploadFileToFolder(folderId, filename, buffer, "application/pdf");
+    // Same split as the timesheet PDF download: one PDF per month, named by each part's first day.
+    const shouldSplit =
+      new URL(req.url).searchParams.get("split") === "true" && weekSpansTwoMonths(data.weekDates);
+    const parts = shouldSplit ? splitTimesheetDataByMonth(data) : [data];
 
-    return NextResponse.json({ folderName: data.employeeName, filename });
+    const filenames: string[] = [];
+    for (const part of parts) {
+      const filename = buildExportFilename(part.employeeName, "Weekly_Timesheet", part.weekStartDate, "pdf");
+      const buffer = await renderToBuffer(<WeeklyTimesheetDocument data={part} />);
+      await uploadFileToFolder(folderId, filename, buffer, "application/pdf");
+      filenames.push(filename);
+    }
+
+    return NextResponse.json({ folderName: data.employeeName, fileCount: filenames.length, filenames });
   } catch (err) {
     console.error("Drive export failed for", data.employeeName, err);
     return NextResponse.json({ error: "Upload to Drive failed. Please try again." }, { status: 502 });

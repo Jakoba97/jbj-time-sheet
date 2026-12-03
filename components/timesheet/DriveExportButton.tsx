@@ -11,16 +11,21 @@ type ExportStatus =
 export function DriveExportButton({
   timesheetId,
   compact = false,
+  split = false,
 }: {
   timesheetId: string;
   compact?: boolean;
+  /** Upload one PDF per month for a week that crosses a month boundary. */
+  split?: boolean;
 }) {
   const [status, setStatus] = useState<ExportStatus>({ state: "idle" });
 
   async function handleClick() {
     setStatus({ state: "uploading" });
     try {
-      const res = await fetch(`/api/timesheets/${timesheetId}/drive`, { method: "POST" });
+      const res = await fetch(`/api/timesheets/${timesheetId}/drive${split ? "?split=true" : ""}`, {
+        method: "POST",
+      });
       const body = await res.json();
       if (!res.ok) {
         setStatus({ state: "error", message: body.error ?? "Upload to Drive failed." });
@@ -28,7 +33,10 @@ export function DriveExportButton({
       }
       setStatus({
         state: "success",
-        message: `Saved the timesheet PDF to ${body.folderName}'s Drive folder.`,
+        message:
+          body.fileCount > 1
+            ? `Saved ${body.fileCount} timesheet PDFs (split by month) to ${body.folderName}'s Drive folder.`
+            : `Saved the timesheet PDF to ${body.folderName}'s Drive folder.`,
       });
     } catch {
       setStatus({ state: "error", message: "Upload to Drive failed. Please try again." });
